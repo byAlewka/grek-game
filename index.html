@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>ГРЕК: Возвращение Долгов</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;font-family:'Segoe UI',Arial,sans-serif;touch-action:none}
+#app{display:flex;flex-direction:column;width:100vw;height:100vh;height:100dvh}
+#gameWrap{flex:0 0 35vh;min-height:0;position:relative;background:#000;overflow:hidden}
+#game{display:block;width:100%;height:100%}
+#dialogue{flex:1;min-height:0;background:linear-gradient(180deg,#140e24,#0a0614);border-top:3px solid #e94560;padding:10px 14px 12px;display:none;flex-direction:column;pointer-events:auto;z-index:200;overflow:hidden}
+#speakerName{color:#ffd700;font-size:18px;font-weight:800;margin-bottom:4px;text-shadow:0 2px 4px #000;flex-shrink:0}
+#dialogueText{color:#fff;font-size:15px;line-height:1.35;flex-shrink:0;text-shadow:0 1px 2px #000;margin-bottom:8px;max-height:35%;overflow:hidden}
+#dialogueBtns{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;justify-content:flex-end}
+.dlgBtn{display:block;width:100%;padding:8px 12px;margin:4px 0;background:#2a2a40;color:#fff;border:2px solid #4a4a68;border-radius:6px;font-size:14px;font-weight:700;text-align:left;cursor:pointer;font-family:inherit;flex-shrink:0}
+.dlgBtn:active{background:#e94560;border-color:#fff}
+.dlgBtn.share{background:#229ED9;border-color:#229ED9;text-align:center}
+#hud{position:absolute;top:8px;right:10px;color:#ffd700;font-size:20px;font-weight:800;text-shadow:2px 2px 4px #000;pointer-events:none;z-index:100}
+#userTag{position:absolute;top:8px;left:10px;color:rgba(255,255,255,.7);font-size:13px;font-weight:700;text-shadow:1px 1px 3px #000;pointer-events:none;z-index:100}
+#controls{position:absolute;bottom:6px;left:0;width:100%;display:none;justify-content:space-between;padding:0 14px;pointer-events:none;z-index:50}
+.ctrlBtn{width:50px;height:50px;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.4);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;color:#fff;pointer-events:auto;font-weight:800}
+.ctrlBtn:active{background:rgba(233,69,96,.5)}
+#startScreen,#endScreen{position:fixed;inset:0;background:radial-gradient(circle at 50% 30%,#2a1a4e,#0a0a1e);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;z-index:1000;text-align:center;padding:20px}
+#startScreen h1{font-size:56px;color:#e94560;text-shadow:4px 4px 0 #000;letter-spacing:6px;margin-bottom:10px}
+#startScreen .sub{font-size:18px;color:#bbb;margin-bottom:6px}
+#startBtn,#endBtn{margin-top:30px;padding:18px 48px;font-size:22px;font-weight:800;background:#e94560;color:#fff;border:none;border-radius:12px;box-shadow:0 6px 0 #b8324a;font-family:inherit;cursor:pointer}
+#endScreen h1{font-size:46px;color:#e94560;text-shadow:3px 3px 0 #000;margin-bottom:14px}
+#endScreen .stat{font-size:22px;color:#ffd700;margin:6px 0}
+#credits{font-size:13px;color:#9aa;line-height:1.6;margin-top:14px}
+#locationMenu{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(12,8,22,.98);border:3px solid #e94560;border-radius:14px;padding:18px;display:none;pointer-events:auto;z-index:500;width:min(320px,86vw)}
+#locationMenu h3{color:#ffd700;font-size:20px;margin-bottom:12px;text-align:center}
+.locBtn{display:block;width:100%;padding:12px;margin:6px 0;background:#33334a;color:#fff;border:2px solid #55556f;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;text-align:left;font-family:inherit}
+.locBtn:active{background:#e94560}
+.locBtn.done{opacity:.4}
+#closeLocMenu{background:#e94560;border-color:#e94560;text-align:center}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="gameWrap"><canvas id="game"></canvas>
+<div id="hud">💰 0₽</div>
+<div id="userTag"></div>
+<div id="controls"><div class="ctrlBtn" id="leftBtn">←</div><div class="ctrlBtn" id="rightBtn">→</div></div>
+</div>
+<div id="dialogue"><div id="speakerName"></div><div id="dialogueText"></div><div id="dialogueBtns"></div></div>
+</div>
+<div id="startScreen"><h1>ГРЕК</h1><div class="sub">Возвращение Долгов</div><div class="sub" style="color:#777">Ступино · 2017</div><div class="sub" id="recText" style="color:#ffd700;font-size:16px;margin-top:10px"></div><button id="startBtn">НАЧАТЬ</button></div>
+<div id="endScreen" style="display:none"><h1>ДОЛГИ ВЫБИТЫ</h1><div class="stat" id="endStats"></div><div class="sub" style="color:#ffd700">Все на шашлыки 🍢🔥</div><div id="credits"></div><button id="shareBtn" style="margin-top:20px;padding:16px 40px;font-size:20px;font-weight:800;background:#229ED9;color:#fff;border:none;border-radius:12px;font-family:inherit;cursor:pointer">📤 ПОДЕЛИТЬСЯ</button><button id="endBtn">В МЕНЮ</button></div>
+<div id="locationMenu"><h3>🚗 КУДА ЕДЕМ?</h3><div id="locBtns"></div><button class="locBtn" id="closeLocMenu">ОТМЕНА</button></div>
+
+<script>
+// ===== TELEGRAM =====
+const tg = window.Telegram?.WebApp || null;
+let userName = 'Грек';
+let bestRecord = 0;
+
+if(tg){
+  tg.ready();
+  tg.expand();
+  try{
+    tg.setHeaderColor('#0a0614');
+    tg.setBackgroundColor('#0a0614');
+  }catch(e){}
+  if(tg.initDataUnsafe?.user){
+    userName = tg.initDataUnsafe.user.first_name || 'Игрок';
+  }
+  // Читаем рекорд из облака Telegram
+  try{
+    tg.CloudStorage.getItem('greek_best', (err, val) => {
+      if(val) bestRecord = parseInt(val) || 0;
+      document.getElementById('recText').textContent = bestRecord > 0 ? '🏆 Рекорд: ' + bestRecord + '₽' : '';
+    });
+  }catch(e){}
+}
+document.getElementById('userTag').textContent = '👤 ' + userName;
+
+// ===== GAME =====
+const cv=document.getElementById('game'),ctx=cv.getContext('2d');
+const W=1280,H=720;cv.width=W;cv.height=H;
+
+let state='menu',money=0,cur=0;
+let px=360,pdir=1,moving=false;
+let done={},knock={};
+let introStep=0,introT=0,anim=0,drive=0;
+let npcSay='',npcSayT=0,laughT=0;
+let badi={x:520,targetX:700,dir:1,st:'walk',t:0,f:0};
+let dlg={node:'start',branch:{good:0,bad:0,biz:0},npc:''};
+let tw={txt:'',i:0,iv:null,cb:null};
+
+const LOCS=[
+ {name:'Парк',npc:'Денчик',sky:['#ff8c42','#d84315','#5a2a6a']},
+ {name:'Курс',npc:'Леха Р',sky:['#2a3a6a','#4a3a7a','#1a1a3e']},
+ {name:'Ступойл',npc:'Леха С',sky:['#ff9a4a','#e05a2a','#6a3a5a']},
+ {name:'Стадион',npc:'Темик',sky:['#ffab5a','#d86a3a','#5a3a6a']},
+ {name:'Завод',npc:'Сирж',sky:['#ffc06a','#e07a3a','#7a4a5a']},
+ {name:'К&B',npc:'Саня',sky:['#ff7a4a','#c04a2a','#4a2a4a']}
+];
+
+function type(t,cb){tw.txt=t;tw.i=0;tw.cb=cb;clearInterval(tw.iv);const el=document.getElementById('dialogueText');el.textContent='';tw.iv=setInterval(()=>{if(tw.i<t.length){el.textContent+=t[tw.i++];}else{clearInterval(tw.iv);cb&&cb();}},18);}
+
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function ell(x,y,rx,ry){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,7);ctx.fill();ctx.stroke();}
+function txt(s,x,y,size,col,al){ctx.fillStyle=col;ctx.font='900 '+size+'px Segoe UI,Arial';ctx.textAlign=al||'left';ctx.fillText(s,x,y);ctx.textAlign='left';}
+
+function drawGrek(x,y,dir,fr){
+ const bob=moving?Math.sin(fr*.25)*4:0,ls=moving?Math.sin(fr*.25)*16:0;
+ ctx.save();ctx.translate(x,y+bob);if(dir<0)ctx.scale(-1,1);
+ ctx.fillStyle='rgba(0,0,0,.28)';ell(0,92,46,12);
+ ctx.fillStyle='#15151d';ctx.strokeStyle='#0a0a12';ctx.lineWidth=3;
+ ctx.save();ctx.translate(-13,42);ctx.rotate(ls*Math.PI/180);rr(-9,0,18,46,6);ctx.fill();ctx.stroke();ctx.fillStyle='#2a2a38';rr(-11,42,22,10,4);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';rr(-9,46,18,4,2);ctx.fill();ctx.restore();
+ ctx.save();ctx.translate(13,42);ctx.rotate(-ls*Math.PI/180);ctx.fillStyle='#15151d';rr(-9,0,18,46,6);ctx.fill();ctx.stroke();ctx.fillStyle='#2a2a38';rr(-11,42,22,10,4);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';rr(-9,46,18,4,2);ctx.fill();ctx.restore();
+ let g=ctx.createLinearGradient(0,-22,0,46);g.addColorStop(0,'#26262f');g.addColorStop(1,'#101016');ctx.fillStyle=g;ctx.strokeStyle='#0a0a12';ctx.lineWidth=3;rr(-34,-22,68,68,12);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#e8e8f0';rr(-34,-22,7,68,4);ctx.fill();rr(27,-22,7,68,4);ctx.fill();
+ ctx.fillStyle='#3a3a48';rr(-2,-22,4,68,2);ctx.fill();
+ ctx.fillStyle='#1c1c26';rr(-44,-16,12,52,6);ctx.fill();ctx.stroke();rr(32,-16,12,52,6);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#f0c9a0';rr(-44,32,12,12,4);ctx.fill();ctx.stroke();rr(32,32,12,12,4);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#e8b88a';rr(-11,-34,22,16,5);ctx.fill();ctx.stroke();
+ let hg=ctx.createRadialGradient(-6,-58,4,0,-52,30);hg.addColorStop(0,'#ffe4c4');hg.addColorStop(1,'#e0a878');ctx.fillStyle=hg;ctx.strokeStyle='#0a0a12';ctx.lineWidth=3;ell(0,-52,27,29);
+ ctx.fillStyle='rgba(255,255,255,.5)';ell(-8,-66,9,5);
+ ctx.fillStyle='#e0a878';ell(-27,-52,6,9);ell(27,-52,6,9);
+ ctx.fillStyle='#9a7a52';ctx.strokeStyle='#5a4028';ctx.lineWidth=3;rr(-25,-40,50,22,8);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#b08a5e';rr(-22,-38,44,8,4);ctx.fill();
+ ctx.fillStyle='#7a5a38';rr(-12,-42,24,5,2);ctx.fill();
+ ctx.fillStyle='#fff';rr(-16,-60,12,8,3);ctx.fill();rr(4,-60,12,8,3);ctx.fill();
+ ctx.fillStyle='#2a1a10';rr(-12,-59,6,7,2);ctx.fill();rr(8,-59,6,7,2);ctx.fill();
+ ctx.fillStyle='#6a4a28';rr(-18,-66,15,4,2);ctx.fill();rr(3,-66,15,4,2);ctx.fill();
+ ctx.fillStyle='#d89a6a';rr(-3,-56,6,10,3);ctx.fill();
+ ctx.fillStyle='#14141c';ctx.strokeStyle='#000';ctx.lineWidth=2;rr(-20,-62,17,11,3);ctx.fill();ctx.stroke();rr(3,-62,17,11,3);ctx.fill();ctx.stroke();rr(-3,-58,6,3,1);ctx.fill();
+ ctx.fillStyle='rgba(120,180,255,.5)';rr(-18,-60,5,3,1);ctx.fill();rr(5,-60,5,3,1);ctx.fill();
+ ctx.fillStyle='#0c0c14';ctx.strokeStyle='#000';ctx.lineWidth=3;rr(-26,-80,52,16,6);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#0c0c14';rr(20,-76,46,11,4);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#1a1a26';rr(24,-74,40,4,2);ctx.fill();
+ ctx.fillStyle='#e94560';rr(-6,-78,12,9,2);ctx.fill();ctx.stroke();
+ ctx.restore();
+}
+
+function drawBadi(x,y,st,fr){
+ const bob=st==='walk'?Math.sin(fr*.3)*3:0,ls=st==='walk'?Math.sin(fr*.3)*22:0,tw=Math.sin(fr*.45)*.5;
+ ctx.save();ctx.translate(x,y+bob);
+ ctx.fillStyle='rgba(0,0,0,.25)';ell(0,46,40,10);
+ ctx.save();ctx.translate(30,-6);ctx.rotate(tw);ctx.fillStyle='#c86a2a';ctx.strokeStyle='#7a3a10';ctx.lineWidth=2;rr(0,0,7,26,3);ctx.fill();ctx.stroke();ctx.restore();
+ ctx.fillStyle='#a85820';ctx.strokeStyle='#6a3810';ctx.lineWidth=2;
+ ctx.save();ctx.translate(-14,16);ctx.rotate(ls*Math.PI/180);rr(-6,0,12,28,4);ctx.fill();ctx.stroke();ctx.restore();
+ ctx.save();ctx.translate(6,16);ctx.rotate(-ls*Math.PI/180);rr(-6,0,12,28,4);ctx.fill();ctx.stroke();ctx.restore();
+ let g=ctx.createLinearGradient(0,-12,0,22);g.addColorStop(0,'#e07a2a');g.addColorStop(1,'#b85a1a');ctx.fillStyle=g;ctx.strokeStyle='#6a3810';ctx.lineWidth=3;rr(-28,-12,58,34,14);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#f09a4a';rr(-24,-6,20,18,8);ctx.fill();
+ ctx.fillStyle='#a85820';
+ ctx.save();ctx.translate(-16,16);ctx.rotate(-ls*Math.PI/180);rr(-6,0,12,28,4);ctx.fill();ctx.stroke();ctx.restore();
+ ctx.save();ctx.translate(10,16);ctx.rotate(ls*Math.PI/180);rr(-6,0,12,28,4);ctx.fill();ctx.stroke();ctx.restore();
+ ctx.fillStyle='#e07a2a';ctx.strokeStyle='#6a3810';ctx.lineWidth=3;ell(24,-16,18,16);
+ ctx.fillStyle='#f09a4a';rr(30,-14,16,12,5);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#1a0a04';ell(42,-10,4,3);
+ ctx.fillStyle='#c86a2a';ctx.beginPath();ctx.moveTo(14,-28);ctx.lineTo(20,-42);ctx.lineTo(26,-28);ctx.closePath();ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(28,-28);ctx.lineTo(34,-42);ctx.lineTo(40,-28);ctx.closePath();ctx.fill();ctx.stroke();
+ ctx.fillStyle='#fff';ell(18,-20,5,5);ell(30,-20,5,5);ctx.fillStyle='#1a0a04';ell(19,-20,3,3);ell(31,-20,3,3);
+ ctx.fillStyle='#7a2a1a';rr(30,-6,12,4,2);ctx.fill();
+ if(st==='pee'){
+  ctx.fillStyle='#a85820';ctx.strokeStyle='#6a3810';ctx.lineWidth=2;
+  ctx.save();ctx.translate(-14,16);rr(-6,0,12,28,4);ctx.fill();ctx.stroke();ctx.restore();
+  ctx.save();ctx.translate(-14,16);ctx.rotate(Math.PI/2.5);
+  rr(-6,0,12,28,4);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#ffd700';ctx.strokeStyle='#c8a000';ctx.lineWidth=2;
+  rr(-8,22,5,22,2);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#ffed4e';rr(-7,24,3,16,1);ctx.fill();
+  ctx.restore();
+  ctx.fillStyle='#a85820';
+  ctx.save();ctx.translate(-16,16);rr(-6,0,12,28,4);ctx.fill();ctx.stroke();ctx.restore();
+  ctx.save();ctx.translate(10,16);rr(-6,0,12,28,4);ctx.fill();ctx.stroke();ctx.restore();
+ }
+ ctx.restore();
+}
+
+function drawNPC(x,y,name,knocked,fr){
+ if(knocked){ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/2);ctx.translate(-x,-y);y+=18;}
+ const bob=!knocked?Math.sin(fr*.12)*2:0;
+ ctx.save();ctx.translate(x,y+bob);
+ ctx.fillStyle='rgba(0,0,0,.28)';ell(0,92,42,11);
+ let bc='#888',hc='#222',beard=false,gl=false,hood=false,coat=false,stripe=false,hat=false,print=false,longHair=false,bigBeard=false;
+ if(name==='Денчик'){bc='#c8a070';hc='#1a1a1a';beard=true;bigBeard=true;hood=true;longHair=true;}
+ else if(name==='Леха Р'){bc='#f2f2f6';hc='#222';gl=true;print=true;}
+ else if(name==='Леха С'){bc='#5a7a1a';hc='#222';gl=true;hood=true;}
+ else if(name==='Темик'){stripe=true;hc='#9a7a4a';}
+ else if(name==='Сирж'){bc='#3a6ac0';hc='#3a2a1a';beard=true;}
+ else if(name==='Саня'){bc='#2a2a34';hc='#222';gl=true;hat=true;coat=true;longHair=true;}
+ ctx.fillStyle='#15151d';ctx.strokeStyle='#0a0a12';ctx.lineWidth=3;rr(-22,42,17,46,6);ctx.fill();ctx.stroke();rr(5,42,17,46,6);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#2a2a38';rr(-24,84,21,10,4);ctx.fill();ctx.stroke();rr(3,84,21,10,4);ctx.fill();ctx.stroke();
+ if(coat){let g=ctx.createLinearGradient(0,-24,0,62);g.addColorStop(0,'#3a3a48');g.addColorStop(1,'#1a1a24');ctx.fillStyle=g;rr(-38,-24,76,86,8);ctx.fill();ctx.stroke();ctx.fillStyle='#666';for(let i=0;i<3;i++){ell(0,-8+i*22,3,3);}ctx.fillStyle='#f0a020';rr(-16,-26,32,12,4);ctx.fill();ctx.stroke();ctx.fillStyle='#d08010';rr(-12,-16,24,6,3);ctx.fill();}
+ else if(hood){let g=ctx.createLinearGradient(0,-22,0,46);g.addColorStop(0,bc);g.addColorStop(1,'#1a1a22');ctx.fillStyle=g;rr(-34,-22,68,68,12);ctx.fill();ctx.stroke();ctx.fillStyle=bc;rr(-30,-34,60,18,8);ctx.fill();ctx.stroke();ctx.fillStyle='#0a0a12';rr(-24,-30,48,12,6);ctx.fill();ctx.fillStyle='#fff';rr(-4,-22,3,16,1);ctx.fill();rr(2,-22,3,16,1);ctx.fill();}
+ else if(stripe){for(let i=0;i<9;i++){ctx.fillStyle=i%2?'#fff':'#7fb8e8';rr(-34+i*8,-22,8,68,2);ctx.fill();}ctx.strokeStyle='#1a1024';ctx.lineWidth=3;rr(-34,-22,72,68,10);ctx.stroke();ctx.fillStyle='#1a1a24';rr(2,-6,22,18,3);ctx.fill();ctx.fillStyle='#fff';txt('10',6,8,14,'#fff');}
+ else{let g=ctx.createLinearGradient(0,-22,0,46);g.addColorStop(0,bc);g.addColorStop(1,'#000');ctx.fillStyle=g;rr(-34,-22,68,68,12);ctx.fill();ctx.stroke();}
+ if(print){ctx.fillStyle='#e8c84a';ell(-10,4,9,9);ctx.fillStyle='#4a8ae0';ell(8,6,8,8);ctx.fillStyle='#e05a5a';rr(-4,10,10,10,3);ctx.fill();}
+ ctx.fillStyle=hood||coat||stripe?bc:'#1c1c26';if(stripe)ctx.fillStyle='#7fb8e8';rr(-44,-16,12,52,6);ctx.fill();ctx.stroke();rr(32,-16,12,52,6);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#f0c9a0';rr(-44,32,12,12,4);ctx.fill();ctx.stroke();rr(32,32,12,12,4);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#e8b88a';rr(-11,-34,22,16,5);ctx.fill();ctx.stroke();
+ let hg=ctx.createRadialGradient(-5,-58,4,0,-52,28);hg.addColorStop(0,'#ffe4c4');hg.addColorStop(1,'#e0a878');ctx.fillStyle=hg;ctx.strokeStyle='#0a0a12';ctx.lineWidth=3;ell(0,-52,26,28);
+ ctx.fillStyle='#e0a878';ell(-26,-52,6,8);ell(26,-52,6,8);
+ if(hat){ctx.fillStyle='#5a6a2f';rr(-26,-78,52,16,6);ctx.fill();ctx.stroke();ctx.fillStyle='#4a5a22';rr(-26,-72,52,5,2);ctx.fill();}
+ else if(longHair&&name==='Денчик'){ctx.fillStyle=hc;rr(-28,-78,56,18,8);ctx.fill();ctx.stroke();rr(-30,-66,10,28,4);ctx.fill();rr(20,-66,10,28,4);ctx.fill();}
+ else if(longHair&&name==='Саня'){ctx.fillStyle=hc;rr(-28,-78,56,18,8);ctx.fill();ctx.stroke();rr(-30,-66,8,32,4);ctx.fill();rr(22,-66,8,32,4);ctx.fill();}
+ else{ctx.fillStyle=hc;rr(-26,-78,52,16,8);ctx.fill();ctx.stroke();if(name==='Сирж'){rr(-28,-66,8,22,3);ctx.fill();rr(20,-66,8,22,3);ctx.fill();}if(name==='Леха Р'){rr(-18,-86,22,14,5);ctx.fill();rr(4,-82,22,10,4);ctx.fill();}}
+ if(bigBeard){ctx.fillStyle='#1a1a1a';ctx.strokeStyle='#000';ctx.lineWidth=3;rr(-26,-42,52,28,12);ctx.fill();ctx.stroke();rr(-28,-36,56,14,7);ctx.fill();}
+ else if(beard){ctx.fillStyle=name==='Сирж'?'#4a3a2a':'#3a2a1a';ctx.strokeStyle='#000';ctx.lineWidth=3;rr(-24,-40,48,22,10);ctx.fill();ctx.stroke();}
+ if(gl){ctx.fillStyle='#14141c';ctx.strokeStyle='#000';ctx.lineWidth=2;rr(-20,-62,17,11,3);ctx.fill();ctx.stroke();rr(3,-62,17,11,3);ctx.fill();ctx.stroke();rr(-3,-58,6,3,1);ctx.fill();ctx.fillStyle='rgba(150,200,255,.5)';rr(-18,-60,5,3,1);ctx.fill();rr(5,-60,5,3,1);ctx.fill();}
+ else{ctx.fillStyle='#fff';rr(-16,-60,12,8,3);ctx.fill();rr(4,-60,12,8,3);ctx.fill();ctx.fillStyle='#2a1a10';rr(-12,-59,6,7,2);ctx.fill();rr(8,-59,6,7,2);ctx.fill();}
+ if(!beard&&!bigBeard){ctx.fillStyle='#7a3a2a';rr(-8,-38,16,5,2);ctx.fill();}
+ ctx.restore();
+ if(knocked){ctx.restore();ctx.save();ctx.translate(x,y+30);ctx.fillStyle='#ffd700';txt('✖ ✖',-12,-30,22,'#fff');ctx.restore();}
+}
+
+function drawCar(x,y){
+ ctx.save();ctx.translate(x,y);
+ ctx.fillStyle='rgba(0,0,0,.3)';ell(0,58,130,16);
+ let g=ctx.createLinearGradient(0,-44,0,32);g.addColorStop(0,'#e8e8f0');g.addColorStop(.5,'#c4c4d0');g.addColorStop(1,'#909098');ctx.fillStyle=g;ctx.strokeStyle='#2a2a34';ctx.lineWidth=4;rr(-118,-12,236,46,12);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#d4d4dc';rr(-84,-44,168,36,10);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#3a5a7a';rr(-72,-38,60,24,5);ctx.fill();ctx.stroke();rr(12,-38,60,24,5);ctx.fill();ctx.stroke();
+ ctx.fillStyle='rgba(140,200,255,.5)';rr(-68,-34,52,6,3);ctx.fill();rr(16,-34,52,6,3);ctx.fill();
+ ctx.fillStyle='#14141c';ell(-72,34,26,26);ell(72,34,26,26);
+ ctx.fillStyle='#ff69b4';ell(-72,34,15,15);ell(72,34,15,15);
+ ctx.fillStyle='#ff1493';ell(-72,34,7,7);ell(72,34,7,7);
+ ctx.fillStyle='#ffd700';rr(-118,-2,14,12,3);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#ff4444';rr(104,-2,14,12,3);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#fff';rr(-26,8,52,18,3);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#14141c';txt('А777АА',-22,22,13,'#14141c');
+ ctx.restore();
+}
+
+function sky(l){let g=ctx.createLinearGradient(0,0,0,H*.75);g.addColorStop(0,l.sky[0]);g.addColorStop(.55,l.sky[1]);g.addColorStop(1,l.sky[2]);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='rgba(255,240,200,.9)';ctx.strokeStyle='rgba(255,200,120,.4)';ctx.lineWidth=20;ell(1040,120,55,55);
+ ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=0;ctx.fillStyle='rgba(255,255,255,.35)';for(let i=0;i<6;i++){let cx=(i*260+Date.now()/120)%(W+300)-150;ell(cx,90+i*22,90,22);}}
+
+function bg(l,fr){sky(l);
+ if(l.name==='Парк'){
+  ctx.fillStyle='#1a1a2e';for(let i=0;i<14;i++){let h=120+(i*17)%70;ctx.fillRect(i*95,300-h,80,h);}ctx.fillStyle='#ffd700';for(let i=0;i<14;i++)for(let j=0;j<3;j++)if((i+j)%2)ctx.fillRect(i*95+12,300-(120+(i*17)%70)+14+j*22,14,14);
+  ctx.fillStyle='#2a5a1a';for(let i=0;i<7;i++){ctx.strokeStyle='#4a3018';ctx.lineWidth=10;ctx.beginPath();ctx.moveTo(80+i*180,420);ctx.lineTo(80+i*180,300);ctx.stroke();ctx.fillStyle='#2a6a1a';ell(80+i*180,270,55,60);}
+  ctx.fillStyle='#f0e0a0';ctx.strokeStyle='#3a3020';ctx.lineWidth=4;rr(430,180,120,200,6);ctx.fill();ctx.stroke();rr(730,180,120,200,6);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#c8b070';rr(430,180,120,24,4);ctx.fill();ctx.stroke();rr(730,180,120,24,4);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#8a8a92';rr(445,300,90,80,4);ctx.fill();ctx.stroke();rr(745,300,90,80,4);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#1a1a24';for(let i=0;i<8;i++){rr(560+i*22,250,14,150,2);ctx.fill();}
+  ctx.fillStyle='#fff';txt('ПАРКИ ПОДМОСКОВЬЯ',520,150,32,'#fff');txt('ПАРК им. Н. ОСТРОВСКОГО',500,210,26,'#fff');
+  ctx.fillStyle='#9aa0a8';ell(380,560,28,28);ell(900,560,28,28);ctx.fillStyle='#7a8088';rr(360,585,40,30,4);ctx.fill();rr(880,585,40,30,4);ctx.fill();
+  ctx.fillStyle='#c8a0c0';rr(600,520,80,60,6);ctx.fill();ctx.strokeStyle='#3a3020';ctx.stroke();ctx.fillStyle='#e050a0';for(let i=0;i<6;i++)ell(610+i*12,520,6,6);
+  ctx.fillStyle='#2a2a34';for(let i=0;i<6;i++)rr(0+i*220,600,120,12,2),ctx.fill();
+ }else if(l.name==='Курс'){
+  ctx.fillStyle='#2a2a3a';rr(0,180,W,300,0);ctx.fill();
+  ctx.fillStyle='#3a3a4a';for(let i=0;i<20;i++)rr(0,180+i*16,W,3,0),ctx.fill();
+  ctx.fillStyle='#1a1a26';rr(360,260,560,220,4);ctx.fill();ctx.strokeStyle='#0a0a12';ctx.lineWidth=4;ctx.stroke();
+  ctx.fillStyle='rgba(255,200,120,.85)';for(let i=0;i<6;i++)for(let j=0;j<3;j++)rr(380+i*88,280+j*60,60,40,3),ctx.fill();
+  ctx.fillStyle='#0a0a12';for(let i=0;i<6;i++)rr(410+i*88,280,4,180,0),ctx.fill();
+  ctx.shadowColor='#4aa0ff';ctx.shadowBlur=24;txt('Курс',520,150,90,'#3aa0ff');ctx.shadowBlur=0;
+  ctx.fillStyle='#ffcc20';ctx.beginPath();ctx.moveTo(760,90);ctx.lineTo(800,130);ctx.lineTo(770,170);ctx.lineTo(740,130);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#3aa0ff';txt('торговый центр',520,190,28,'#3aa0ff');
+  ctx.shadowColor='#ff3030';ctx.shadowBlur=18;txt('ЗООМАГАЗИН',120,120,34,'#ff4040');ctx.shadowBlur=0;
+  ctx.fillStyle='#e8e8f0';rr(60,150,150,40,6);ctx.fill();txt('НОУ-ХАУ',80,178,24,'#222');
+  ctx.fillStyle='#e8e8f0';rr(60,200,150,40,6);ctx.fill();txt('smart vision',72,218,16,'#222');txt('ОПТИКА',80,236,20,'#222');
+  ctx.shadowColor='#ff3030';ctx.shadowBlur=18;txt('KFC',980,260,56,'#ff3030');ctx.shadowBlur=0;
+  ctx.fillStyle='#fff';ell(950,235,22,22);ctx.fillStyle='#c02020';rr(938,222,24,26,4);ctx.fill();
+  ctx.fillStyle='#1a1a24';rr(0,480,W,60,0);ctx.fill();
+  for(let i=0;i<5;i++){ctx.fillStyle=i%2?'#d8d8e0':'#c0c0c8';rr(120+i*220,470,150,40,8);ctx.fill();ctx.fillStyle='#14141c';ell(150+i*220,512,14,14);ell(240+i*220,512,14,14);ctx.fillStyle='#fff';ell(262+i*220,488,6,6);}
+ }else if(l.name==='Ступойл'){
+  ctx.fillStyle='#3a4a6a';for(let i=0;i<10;i++){ctx.fillStyle='rgba(255,255,255,.5)';ell(100+i*140,120+(i%3)*30,80,30);}
+  ctx.fillStyle='#1a3a6a';rr(120,260,520,30,4);ctx.fill();ctx.strokeStyle='#0a1a3a';ctx.lineWidth=4;ctx.stroke();
+  ctx.fillStyle='#d8d8e0';for(let i=0;i<4;i++)rr(160+i*120,290,16,150,4);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#1a3a6a';rr(120,250,520,16,4);ctx.fill();
+  ctx.fillStyle='#e8e8f0';rr(660,260,380,180,6);ctx.fill();ctx.strokeStyle='#0a1a3a';ctx.stroke();
+  ctx.fillStyle='#1a3a6a';rr(660,260,380,20,4);ctx.fill();
+  ctx.fillStyle='#ffd700';txt('Кафе Ступ-Ойл',720,285,32,'#ffd700');
+  ctx.fillStyle='#3a5a7a';for(let i=0;i<4;i++)rr(700+i*80,330,50,40,3);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#1a3a6a';rr(150,300,80,60,4);ctx.fill();ctx.fillStyle='#ffd700';ell(190,330,18,18);ctx.fillStyle='#1a3a6a';ell(190,330,10,10);
+  ctx.fillStyle='#d0d0d8';for(let i=0;i<3;i++){ctx.strokeStyle='#8a8a92';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(260+i*70,290);ctx.lineTo(260+i*70,160);ctx.stroke();ctx.fillStyle=['#0a4a8a','#d02020','#2a6ad0'][i];rr(260+i*70,160,40,26,2);ctx.fill();}
+  ctx.fillStyle='#4a4a52';for(let i=0;i<5;i++)rr(0+i*260,420,200,40,4);ctx.fill();
+  ctx.fillStyle='#3a5a2a';for(let i=0;i<20;i++)rr(i*70,460+Math.sin(i)*8,40,30,4);ctx.fill();
+  ctx.fillStyle='#2a2a34';ctx.strokeStyle='#8a8a92';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(40,200);ctx.lineTo(40,440);ctx.stroke();ctx.beginPath();ctx.moveTo(40,200);ctx.lineTo(120,220);ctx.lineTo(40,240);ctx.stroke();
+ }else if(l.name==='Стадион'){
+  ctx.fillStyle='#8a9aa8';for(let i=0;i<12;i++)ell(80+i*110,110+(i%2)*20,70,22);
+  ctx.fillStyle='#e8e0c8';ctx.strokeStyle='#3a3020';ctx.lineWidth=4;rr(180,200,420,180,4);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#2a8a8a';ctx.beginPath();ctx.moveTo(180,200);ctx.lineTo(390,150);ctx.lineTo(600,200);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#3a5a7a';for(let i=0;i<4;i++)rr(220+i*90,240,60,50,3);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#d0a840';rr(300,300,180,80,4);ctx.fill();ctx.stroke();ctx.fillStyle='#3a5a7a';for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(340+i*60,380,28,Math.PI,0);ctx.fill();ctx.stroke();}
+  ctx.fillStyle='#4a6a3a';for(let i=0;i<6;i++){ctx.strokeStyle='#3a2a18';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(700+i*90,380);ctx.lineTo(700+i*90,300);ctx.stroke();ctx.fillStyle='#2a5a1a';ell(700+i*90,280,40,45);}
+  ctx.fillStyle='#2a8a3a';rr(0,440,W,120,0);ctx.fill();
+  ctx.fillStyle='#3a3a44';ctx.beginPath();ctx.moveTo(0,560);ctx.lineTo(400,520);ctx.lineTo(400,560);ctx.lineTo(0,620);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#e8e8f0';for(let i=0;i<10;i++)rr(i*40,540-i*3,6,20,2);ctx.fill();
+  ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(900,470);ctx.lineTo(900,430);ctx.lineTo(1000,430);ctx.lineTo(1000,470);ctx.stroke();
+ }else if(l.name==='Завод'){
+  let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#ffd080');g.addColorStop(1,'#c06030');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#d8d8e0';ctx.strokeStyle='#5a5a6a';ctx.lineWidth=4;rr(80,200,360,260,6);ctx.fill();ctx.stroke();rr(560,240,300,220,6);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#d04030';rr(80,200,360,20,4);ctx.fill();
+  ctx.fillStyle='#b8b8c4';for(let i=0;i<4;i++){rr(120+i*80,140,40,70,4);ctx.fill();ctx.stroke();}
+  const cans=[['#e06020','Paprika'],['#d02020','Original'],['#3a9a3a','Sour Cream'],['#e0c020','Cheese']];
+  for(let i=0;i<4;i++){let cx=430+i*110,cy=280;ctx.fillStyle=cans[i][0];ctx.strokeStyle='#2a1a0a';ctx.lineWidth=4;rr(cx,cy,90,220,14);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';rr(cx,cy,90,20,8);ctx.fill();ctx.stroke();ctx.fillStyle='#1a1a24';txt('Pringles',cx+8,cy+120,28,'#fff');txt(cans[i][1],cx+12,cy+150,16,'#fff');ctx.fillStyle='#f0d020';ell(cx+45,cy+70,22,22);ctx.fillStyle='#1a1a24';ctx.beginPath();ctx.arc(cx+45,cy+70,16,0,Math.PI);ctx.fill();}
+  ctx.strokeStyle='#8a8a92';ctx.lineWidth=6;for(let i=0;i<8;i++){ctx.beginPath();ctx.moveTo(100+i*40,460);ctx.lineTo(100+i*40,300);ctx.stroke();}
+  ctx.fillStyle='#3a3a44';rr(900,440,380,80,4);ctx.fill();ctx.fillStyle='#fff';for(let i=0;i<6;i++)rr(940+i*60,470,40,6,2);ctx.fill();
+  ctx.fillStyle='#3a6a2a';for(let i=0;i<3;i++)rr(120+i*40,460,30,30,3);ctx.fill();ctx.fillStyle='#e0c020';rr(200,460,30,30,3);ctx.fill();
+ }else if(l.name==='К&B'){
+  ctx.fillStyle='#c86a3a';rr(0,0,W,200,0);ctx.fill();ctx.fillStyle='#e8d8c0';for(let i=0;i<4;i++)rr(i*320,0,300,200,0),ctx.fill();
+  ctx.fillStyle='#e8e8f0';for(let i=0;i<5;i++)rr(40+i*260,40,200,120,4);ctx.fill();ctx.strokeStyle='#8a8a92';ctx.lineWidth=3;ctx.stroke();
+  ctx.fillStyle='#1a1a24';rr(0,180,200,300,0);ctx.fill();
+  ctx.fillStyle='#8a1a2a';rr(180,180,W-180,60,0);ctx.fill();
+  ctx.fillStyle='#d02030';txt('Красное',260,228,44,'#d02030');ctx.fillStyle='#fff';txt('&',520,228,44,'#fff');txt('Белое',560,228,44,'#fff');
+  ctx.fillStyle='#d02030';rr(120,210,80,80,40);ctx.fill();ctx.fillStyle='#fff';txt('К&Б',138,260,28,'#fff');
+  ctx.fillStyle='#c8c8d0';rr(180,240,W-180,240,0);ctx.fill();
+  ctx.fillStyle='#3a5a7a';for(let i=0;i<3;i++){rr(220+i*360,260,280,180,4);ctx.fill();ctx.strokeStyle='#8a8a92';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='rgba(200,220,255,.4)';rr(220+i*360,260,280,30,4);ctx.fill();ctx.fillStyle='#3a5a7a';}
+  ctx.fillStyle='#1a1a24';rr(560,300,160,180,4);ctx.fill();ctx.fillStyle='#8a9aa8';rr(580,320,120,140,3);ctx.fill();
+  ctx.fillStyle='#d02030';rr(560,480,160,40,4);ctx.fill();
+  ctx.fillStyle='#d02030';for(let i=0;i<4;i++)rr(540+i*10,520+i*15,200-i*20,12,3);ctx.fill();
+  ctx.fillStyle='#d02030';rr(300,300,80,40,6);ctx.fill();ctx.fillStyle='#fff';txt('9-22',312,330,24,'#fff');
+  ctx.fillStyle='#d02030';rr(240,420,80,120,6);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';txt('К&Б',252,450,24,'#fff');
+  ctx.fillStyle='#9aa0a8';for(let i=0;i<30;i++)rr(i*44,600,40,40,4);ctx.fill();
+ }
+ let fl=.7+Math.sin(Date.now()/180)*.3;ctx.globalAlpha=fl;
+ ctx.fillStyle='#3a3a44';ctx.strokeStyle='#1a1a24';ctx.lineWidth=3;rr(120,380,8,120,2);ctx.fill();rr(104,360,40,24,6);ctx.fill();ctx.fillStyle='#ffd700';ell(124,372,16,12);
+ ctx.fillStyle='#3a3a44';rr(1140,380,8,120,2);ctx.fill();rr(1124,360,40,24,6);ctx.fill();ctx.fillStyle='#ffd700';ell(1144,372,16,12);
+ ctx.globalAlpha=1;
+ ctx.fillStyle='#4a4a52';rr(0,500,W,220,0);ctx.fill();
+ ctx.fillStyle='#5a5a62';for(let i=0;i<W;i+=80)rr(i,500,76,30,0),ctx.fill();
+ ctx.fillStyle='#e8e8f0';for(let i=0;i<W;i+=140)rr(i,560,70,8,2),ctx.fill();
+ ctx.fillStyle='#3a3a44';rr(0,596,W,12,0);ctx.fill();
+}
+
+function drawDrive(fr){
+ let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#ff8c42');g.addColorStop(.5,'#c04020');g.addColorStop(1,'#3a1a4a');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#ffd700';ell(W/2,220,90,90);ctx.fillStyle='#fff0a0';ell(W/2,220,55,55);
+ ctx.fillStyle='#2a2a34';for(let i=0;i<20;i++){let h=80+(i*17)%70,x=(i*120+drive*500)%(W+150)-75;ctx.fillRect(x,420-h,90,h);}
+ ctx.fillStyle='#1a1a24';rr(0,420,W,60,0);ctx.fill();
+ ctx.fillStyle='#fff';for(let i=0;i<W;i+=90){let x=(i+drive*900)%W;rr(x,445,45,8,2);ctx.fill();}
+ ctx.fillStyle='#14141c';rr(0,480,W,240,0);ctx.fill();
+ ctx.fillStyle='#2a2a34';rr(40,500,W-80,180,20);ctx.fill();
+ ctx.fillStyle='#4a6a8a';rr(80,510,W-160,120,12);ctx.fill();
+ ctx.fillStyle='#1a1a24';rr(W/2-90,560,180,140,40);ctx.fill();ctx.strokeStyle='#3a3a48';ctx.lineWidth=8;ctx.stroke();
+ ctx.fillStyle='#3a3a48';rr(W/2-50,600,100,80,20);ctx.fill();
+ ctx.fillStyle='#00ff80';rr(120,520,120,40,6);ctx.fill();ctx.fillStyle='#ff4040';rr(W-240,520,120,40,6);ctx.fill();
+ ctx.fillStyle='#2a2a34';rr(W/2-60,490,120,30,6);ctx.fill();
+}
+
+function intro(step,fr){
+ let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1a1a3e');g.addColorStop(1,'#2a1a4e');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#ffd700';ell(1080,120,60,60);ctx.fillStyle='#fff0a0';ell(1080,120,40,40);
+ ctx.fillStyle='#fff';for(let i=0;i<70;i++){let t=Math.sin(fr*.06+i)>0?3:1;ctx.fillRect((i*53)%W,(i*31)%300,t,t);}
+ if(step===0){
+  ctx.fillStyle='#4a3020';rr(360,420,560,160,20);ctx.fill();ctx.strokeStyle='#2a1808';ctx.lineWidth=4;ctx.stroke();rr(360,360,560,80,20);ctx.fill();ctx.stroke();
+  drawGrek(640,470,1,fr);
+  ctx.fillStyle='#40a0ff';rr(720,420,40,55,4);ctx.fill();ctx.fillStyle='#fff';rr(726,426,28,43,2);ctx.fill();
+  ctx.fillStyle='rgba(64,160,255,.3)';ell(740,448,40,40);
+  ctx.fillStyle='#2a2a4e';rr(80,120,220,280,6);ctx.fill();ctx.fillStyle='#ffd700';rr(92,132,196,256,4);ctx.fill();
+  txt('2017 год. Ступино.',W/2,640,40,'#fff','center');
+ }else if(step===1){
+  drawCar(640,520);drawGrek(360+Math.sin(fr*.03)*8,470,1,fr);
+  ctx.fillStyle='rgba(255,215,0,.4)';ctx.beginPath();ctx.moveTo(760,500);ctx.lineTo(W,460);ctx.lineTo(W,560);ctx.lineTo(760,540);ctx.closePath();ctx.fill();
+  txt('Грек дал в долг пацанам...',W/2,640,40,'#fff','center');
+ }else if(step===2){
+  let n=['Денчик','Леха Р','Леха С','Темик','Сирж','Саня'];for(let i=0;i<6;i++){let b=Math.sin(fr*.05+i)*8;drawNPC(180+i*190,470+b,n[i],false,fr);ctx.fillStyle='#40a0ff';rr(210+i*190,430+b,22,36,3);ctx.fill();ctx.fillStyle='#ff4040';txt('✕',216+i*190,452+b,18,'#ff4040');}
+  txt('А они трубку не берут.',W/2,640,40,'#fff','center');
+ }else{let s=1+Math.sin(fr*.06)*.12;ctx.save();ctx.translate(W/2,H/2);ctx.scale(s,s);txt('ПОРА ВОЗВРАЩАТЬ ДОЛГИ!',0,0,56,'#e94560','center');ctx.restore();}
+}
+
+let AC;function initA(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();}
+function note(f,d,t,v,dl){if(!AC)return;dl=dl||0;let o=AC.createOscillator(),g=AC.createGain(),fl=AC.createBiquadFilter();o.connect(fl);fl.connect(g);g.connect(AC.destination);o.type=t||'sine';o.frequency.value=f;fl.type='lowpass';fl.frequency.value=2800;let s=AC.currentTime+dl;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v||.1,s+.03);g.gain.exponentialRampToValueAtTime(.001,s+d);o.start(s);o.stop(s+d);}
+function hit(){note(120,.12,'sawtooth',.3);note(70,.18,'square',.2,.04);}
+function groan(){note(220,.3,'sawtooth',.12);note(150,.4,'sine',.1,.1);}
+function laugh(){for(let i=0;i<5;i++)note(300+Math.random()*200,.08,'sawtooth',.06,i*.07);}
+const MEL=[[523,659,784,659,523,440,523,0],[440,523,659,523,440,392,440,0],[392,494,587,494,392,330,392,0],[349,440,523,440,349,294,349,0]];
+let mi,ni=0,bi=0;
+function music(){let m=MEL[cur%4];mi=setInterval(()=>{if(state==='game'||state==='dialogue'||state==='intro'){let f=m[ni%m.length];if(f){note(f,.32,'sine',.07);note(f*1.5,.32,'triangle',.03,.05);}note([220,196,175,165][bi%4],.5,'triangle',.06);if(ni%4===0){note(f*2,.2,'sine',.03,.1);}ni++;if(ni%2===0)bi++;}},340);}
+
+const D={
+'Денчик':{
+ start:{sp:'Денчик',t:'Здарова, Грек. Чё надо? Я тут Барсика глажу, он нервный, не мешай.',c:[{t:'Здарова, братан! Котик-то какой, зацени!',n:'g1',k:'good'},{t:'Здарова, чё как рыба молчишь? Говори давай, олдфаг.',n:'b1',k:'bad'},{t:'Привет. По делу, без лирики. Верни бабки.',n:'z1',k:'biz'}]},
+ g1:{sp:'Денчик',t:'Да потихоньку. Барсик жрёт вискас и спит по 16 часов. Жиза, мне бы так.',c:[{t:'Имба кот. Ладно, верни долг по-братски.',n:'g2',k:'good'},{t:'Кот — отмазка на районе, да? Верни!',n:'b2',k:'bad'},{t:'Кот бабки не вернёт. К делу.',n:'z2',k:'biz'}]},
+ b1:{sp:'Денчик',t:'Сам ты рыба, Грек. Пристал как банный лист. Иди нахуй, я занят.',c:[{t:'Да ладно, не быкуй, извини за рыбку.',n:'g2',k:'good'},{t:'Ты чё быкуешь, треш-кот? А ну вернул!',n:'b2',k:'bad'},{t:'Не буду приставать, если вернёшь.',n:'z2',k:'biz'}]},
+ z1:{sp:'Денчик',t:'По делу так по делу. Только быстро, у меня кота кормёжка по расписанию.',c:[{t:'По-братски верни, мы же пацаны.',n:'g2',k:'good'},{t:'Ты мне должен, и точка. Фиаско будет, если нет.',n:'b2',k:'bad'},{t:'Предложение есть. Обмен.',n:'z2',k:'biz'}]},
+ g2:{sp:'Денчик',t:'Ну ты и заебись разговорчивый, Грек. Ладно, уговорил. Но сначала загадку отгадай.',n:'riddle'},
+ b2:{sp:'Денчик',t:'Всё, Грек, ты меня достал. Пошёл нахуй со своими бабками!',n:'fight'},
+ z2:{sp:'Денчик',t:'Обмен? Ну давай. Только сначала загадку отгадай, это база.',n:'riddle'},
+ riddle:{sp:'Денчик',t:'Загадка: что длиннее — язык у Лехи С или его счёт в банке? Отвечай, пацан.',c:[{t:'Язык, конечно, он ржёт не замолкая.',n:'win',k:'good'},{t:'Счёт, он же ИП-шник.',n:'lose',k:'bad'},{t:'Сам ты длинный, иди нахуй.',n:'lose',k:'bad'}]},
+ win:{sp:'Денчик',t:'Верно, Грек! Ты острый. Держи бабки, не поминай лихом. Барсику привет.',end:'good'},
+ lose:{sp:'Денчик',t:'Неа, фиаско братан. Денег не получишь, иди нахуй!',n:'fight'},
+ fight:{sp:'Денчик',t:'Ах так?! Ну всё, пошла жара!',end:'fight'}
+},
+'Леха Р':{
+ start:{sp:'Леха Р',t:'О, Грек! У меня тут бизнес-идея, имба просто! Слушай, зацени.',c:[{t:'Давай, учитель, рассказывай, интересно.',n:'g1',k:'good'},{t:'Мне пофиг на идеи, верни долг, кринж.',n:'b1',k:'bad'},{t:'Сначала долг, потом твой треш-бизнес.',n:'z1',k:'biz'}]},
+ g1:{sp:'Леха Р',t:'Короче: купим оптом на Али, продам втридорога на Авито. Маржа бешеная, как два пальца!',c:[{t:'Гениально, дэб! Но долг верни сначала.',n:'g2',k:'good'},{t:'Это пирамида, Леха. Не, ну это перебор.',n:'b2',k:'bad'},{t:'Бизнес-план без бабок — это фиаско.',n:'z2',k:'biz'}]},
+ b1:{sp:'Леха Р',t:'Чё ты сразу наезжаешь? Я по-доброму, а ты как гопник с района. Иди нахуй.',c:[{t:'Ладно, прости, давай по-нормальному.',n:'g2',k:'good'},{t:'По-доброму — это вернуть, а не базарить.',n:'b2',k:'bad'},{t:'Верни долг и расскажешь свой план.',n:'z2',k:'biz'}]},
+ z1:{sp:'Леха Р',t:'Ну ладно, по делу так по делу. Чё за предложение, олдфаг?',c:[{t:'Отдай долг — и мир, пацан.',n:'g2',k:'good'},{t:'Или заберу силой, без базара.',n:'b2',k:'bad'},{t:'Обмен товаром, зацени.',n:'z2',k:'biz'}]},
+ g2:{sp:'Леха Р',t:'Ок, ты меня убедил, это база. Но сначала загадка, имба-загадка.',n:'riddle'},
+ b2:{sp:'Леха Р',t:'Всё, Грек, ты сам напросился. Пошёл нахуй!',n:'fight'},
+ z2:{sp:'Леха Р',t:'Товар? Ну давай. Только загадку сначала отгадай.',n:'riddle'},
+ riddle:{sp:'Леха Р',t:'Загадка: что у меня длиннее — указка или... ну ты понял, кхм. Учитель же.',c:[{t:'Указка, конечно, я не пошлый.',n:'win',k:'good'},{t:'Ну... второе, видимо.',n:'lose',k:'bad'},{t:'Сам ты указка, иди нахуй.',n:'lose',k:'bad'}]},
+ win:{sp:'Леха Р',t:'Ха, верно! Держи бабки. И запомни идею — через год миллионеры!',end:'good'},
+ lose:{sp:'Леха Р',t:'Фиаско, братан. Денег нет, уходи нахуй.',n:'fight'},
+ fight:{sp:'Леха Р',t:'Ну всё, пошла жара, учитель в деле!',end:'fight'}
+},
+'Леха С':{
+ start:{sp:'Леха С',t:'ГРЕК! ЗДАРОВА! АХАХАХАХАХА! ЧЁ КАК?! АХАХАХАХАХА!',c:[{t:'Да нормально, ты чё как конь ржёшь?',n:'g1',k:'good'},{t:'Тише ты, уши завяли. АХАХА, сам ржёшь.',n:'b1',k:'bad'},{t:'Привет. Деньги верни, а не ржи.',n:'z1',k:'biz'}]},
+ g1:{sp:'Леха С',t:'ДА ВСЁ ОТЛИЧНО! БИЗНЕС ПРЁТ! АХАХАХАХАХА! ИП ОТКРЫЛ! АХАХАХАХАХА!',c:[{t:'Рад за тебя, конь. Верни долг по-братски.',n:'g2',k:'good'},{t:'Бизнес прёт, а долг нет? Кринж, Леха.',n:'b2',k:'bad'},{t:'Значит бабки есть. Отдавай, без ржача.',n:'z2',k:'biz'}]},
+ b1:{sp:'Леха С',t:'Я ВСЕГДА РЖУ! ТАКОЙ ГОЛОС! АХАХАХАХАХА! ИДИ НАХУЙ, ЕСЛИ НЕ НРАВИТСЯ!',c:[{t:'Ладно, не злись, конь ты громкий.',n:'g2',k:'good'},{t:'Громче всех ржёшь, а денег нет. Фиаско.',n:'b2',k:'bad'},{t:'Голос есть — верни долг. Просто.',n:'z2',k:'biz'}]},
+ z1:{sp:'Леха С',t:'ДЕНЬГИ? АХАХАХАХАХА! ДА ЕСТЬ! ЗАБЫЛ! СЕЙЧАС НАЙДУ! АХАХАХАХАХА!',c:[{t:'Давай, конь, отдавай.',n:'g2',k:'good'},{t:'Не юли, ржака не в счёт.',n:'b2',k:'bad'},{t:'Сколько там? Считай без ржача.',n:'z2',k:'biz'}]},
+ g2:{sp:'Леха С',t:'ЛАДНО, УГОВОРИЛ! АХАХАХАХАХА! НО ЗАГАДКУ СНАЧАЛА! АХАХАХАХАХА!',n:'riddle'},
+ b2:{sp:'Леха С',t:'ДА ИДИ ТЫ НАХУЙ СО СВОИМИ БАБКАМИ! АХАХАХАХАХА!',n:'fight'},
+ z2:{sp:'Леха С',t:'ОБМЕН? АХАХАХАХАХА! ДАВАЙ ЗАГАДКУ! АХАХАХАХАХА!',n:'riddle'},
+ riddle:{sp:'Леха С',t:'ЗАГАДКА: КТО ГРОМЧЕ РЖЁТ — ЛЕХА С ИЛИ КОНЬ В СТОЙЛЕ? АХАХАХАХАХА!',c:[{t:'Конь, потому что конь так не умеет!',n:'win',k:'good'},{t:'Ты, конечно, имба-конь.',n:'lose',k:'bad'},{t:'Сам ты конь, иди нахуй.',n:'lose',k:'bad'}]},
+ win:{sp:'Леха С',t:'ВЕРНО, БРАТАН! АХАХАХАХАХА! ДЕРЖИ БАБКИ! АХАХАХАХАХА!',end:'good'},
+ lose:{sp:'Леха С',t:'ФИАСКО, БРАТАН! АХАХАХАХАХА! ДЕНЕГ НЕТ!',n:'fight'},
+ fight:{sp:'Леха С',t:'АХАХАХАХАХА! НУ ВСЁ, ПОШЛА ЖАРА!',end:'fight'}
+},
+'Темик':{
+ start:{sp:'Темик',t:'Грек, привет. Готовлюсь к сезону, Дибала бы одобрил. Зацени форму.',c:[{t:'Дибала бы и долг вернул, брат.',n:'g1',k:'good'},{t:'Дибала бы тебя нахуй послал за треш.',n:'b1',k:'bad'},{t:'Дибала в Аргентине, а ты в Ступино. Верни долг.',n:'z1',k:'biz'}]},
+ g1:{sp:'Темик',t:'Ха, точно! Я не забыл про долг, просто тренировка — это база.',c:[{t:'Верю, имба-игрок. Но бабки нужны.',n:'g2',k:'good'},{t:'Деньги в тренировках? Фиаско.',n:'b2',k:'bad'},{t:'Когда вернёшь? Назови дату, без отмазок.',n:'z2',k:'biz'}]},
+ b1:{sp:'Темик',t:'Эй, я ни при чём, это тренер виноват! Не ври и не наезжай, иди нахуй.',c:[{t:'Ладно, мир, не грузи.',n:'g2',k:'good'},{t:'Не ври, тренер долг не брал.',n:'b2',k:'bad'},{t:'Верни и не грузи, проще же.',n:'z2',k:'biz'}]},
+ z1:{sp:'Темик',t:'Жестоко, но справедливо. Чё надо, говори прямо.',c:[{t:'Просто верни, и всё.',n:'g2',k:'good'},{t:'Или изобью, выбирай.',n:'b2',k:'bad'},{t:'Обмен, у меня есть чем.',n:'z2',k:'biz'}]},
+ g2:{sp:'Темик',t:'Ок, ты прав, это база. Но сначала загадка, имба-загадка.',n:'riddle'},
+ b2:{sp:'Темик',t:'Всё, пошла жара! Пошёл нахуй!',n:'fight'},
+ z2:{sp:'Темик',t:'Обмен? Давай. Сначала загадку отгадай.',n:'riddle'},
+ riddle:{sp:'Темик',t:'Загадка: что длиннее — мой хвост на поле или твой язык, Грек?',c:[{t:'Язык, я же болтаю не переставая.',n:'win',k:'good'},{t:'Хвост, конечно, я же игрок.',n:'lose',k:'bad'},{t:'Сам ты хвост, иди нахуй.',n:'lose',k:'bad'}]},
+ win:{sp:'Темик',t:'Верно, братан! Держи бабки. Дибала бы тобой гордился!',end:'good'},
+ lose:{sp:'Темик',t:'Фиаско. Денег нет, уходи нахуй.',n:'fight'},
+ fight:{sp:'Темик',t:'Ну всё, мячом по башке!',end:'fight'}
+},
+'Сирж':{
+ start:{sp:'Сирж',t:'Блядь, Грек, опять ты. Чё надо, сука? Я на смене, блядь.',c:[{t:'Здарова, Сирж. Как завод, блядь?',n:'g1',k:'good'},{t:'Сам ты блядь, верни деньги, сука!',n:'b1',k:'bad'},{t:'По делу. Долг. Верни, блядь.',n:'z1',k:'biz'}]},
+ g1:{sp:'Сирж',t:'Завод как завод, блядь. Чипсы грузим, паллеты. Работа кипит, блядь.',c:[{t:'Круто, дай чипсов, блядь, по-братски.',n:'g2',k:'good'},{t:'Чипсы не вернут долг, треш.',n:'b2',k:'bad'},{t:'Чипсы в счёт долга? Так пойдёт, блядь.',n:'z2',k:'biz'}]},
+ b1:{sp:'Сирж',t:'Ты чё, блядь, указываешь мне, сука? Иди нахуй, я занят!',c:[{t:'Ладно, мир, не злись, блядь.',n:'g2',k:'good'},{t:'Да, указываю. Верни, сука.',n:'b2',k:'bad'},{t:'Верни деньги и помиримся, блядь.',n:'z2',k:'biz'}]},
+ z1:{sp:'Сирж',t:'Коротко и ясно, блядь. Говори, у меня смена.',c:[{t:'Отдай по-хорошему, блядь.',n:'g2',k:'good'},{t:'Или по-плохому, сука.',n:'b2',k:'bad'},{t:'Бартер, блядь. Обменяемся.',n:'z2',k:'biz'}]},
+ g2:{sp:'Сирж',t:'Ладно, блядь, ты нормальный. Но загадку отгадай сначала, сука.',n:'riddle'},
+ b2:{sp:'Сирж',t:'ДА ПОШЁЛ ТЫ НАХУЙ, ГРЕК! И ДЕНЬГИ МОИ НАХУЙ!',n:'fight'},
+ z2:{sp:'Сирж',t:'Бартер? Ну давай, блядь. Сначала загадка.',n:'riddle'},
+ riddle:{sp:'Сирж',t:'Загадка, блядь: вилкой в глазу или Сиржу в жопу раз? Отвечай, сука.',c:[{t:'Сиржу раз, себе два. Классика, блядь!',n:'win',k:'good'},{t:'В глазу, я не садист.',n:'lose',k:'bad'},{t:'Сам ты вилка, иди нахуй.',n:'lose',k:'bad'}]},
+ win:{sp:'Сирж',t:'Верно, блядь! Держи бабки, сука. Иди нахуй, но мир.',end:'good'},
+ lose:{sp:'Сирж',t:'Неа, блядь, фиаско. Денег нет, нахуй!',n:'fight'},
+ fight:{sp:'Сирж',t:'ДА ПОШЁЛ ТЫ, СУКА!',end:'fight'}
+},
+'Саня':{
+ start:{sp:'Саня',t:'Йоу, Грек. Чё, по делу или так? Я после суда, зацени прикид.',c:[{t:'По-братски зашёл, прикид имба!',n:'g1',k:'good'},{t:'По делу, верни долг, нефор кринжовый.',n:'b1',k:'bad'},{t:'И то и то. Поговорим по-взрослому.',n:'z1',k:'biz'}]},
+ g1:{sp:'Саня',t:'Круто, да? Пальто, бини, платок. Стиль на районе, это база.',c:[{t:'Стильно, брат. Но бабки верни по-братски.',n:'g2',k:'good'},{t:'Прикид долг не оплатит, треш.',n:'b2',k:'bad'},{t:'Судья ты наш, верни по делу.',n:'z2',k:'biz'}]},
+ b1:{sp:'Саня',t:'Чё сразу наезжаешь? Я занят, у меня жизнь кипит. Иди нахуй, короче.',c:[{t:'Ладно, мир, покажи прикид.',n:'g2',k:'good'},{t:'Отмазки, Саня, верни бабки.',n:'b2',k:'bad'},{t:'Дело одно — верни, просто.',n:'z2',k:'biz'}]},
+ z1:{sp:'Саня',t:'Ок, по делу так по делу. Говори, я слушаю.',c:[{t:'Верни долг, Саня.',n:'g2',k:'good'},{t:'Сейчас получишь, быстро.',n:'b2',k:'bad'},{t:'Обмен, у меня есть чем.',n:'z2',k:'biz'}]},
+ g2:{sp:'Саня',t:'Ладно, ты нормальный. Но загадку отгадай, это база.',n:'riddle'},
+ b2:{sp:'Саня',t:'Всё, ты сам напросился. Пошёл нахуй, нефор.',n:'fight'},
+ z2:{sp:'Саня',t:'Предложение? Давай. Сначала загадка.',n:'riddle'},
+ riddle:{sp:'Саня',t:'Загадка: что у меня длиннее — пальто или терпение к твоим долгам?',c:[{t:'Пальто, оно же до колен, имба.',n:'win',k:'good'},{t:'Терпение, конечно.',n:'lose',k:'bad'},{t:'Сам ты пальто, иди нахуй.',n:'lose',k:'bad'}]},
+ win:{sp:'Саня',t:'Верно, брат. Держи бабки. Заходи ещё, поболтаем.',end:'good'},
+ lose:{sp:'Саня',t:'Фиаско. Денег нет, нахуй.',n:'fight'},
+ fight:{sp:'Саня',t:'Ну всё, получишь стилем!',end:'fight'}
+}
+};
+
+function startDlg(n){state='dialogue';dlg.npc=n;dlg.node='start';dlg.branch={good:0,bad:0,biz:0};showNode('start');document.getElementById('controls').style.display='none';}
+function showNode(id){
+ const nd=D[dlg.npc][id];if(!nd){endDlg();return;}dlg.node=id;
+ const d=document.getElementById('dialogue');d.style.display='flex';
+ document.getElementById('speakerName').textContent=nd.sp+':';
+ document.getElementById('dialogueBtns').innerHTML='';
+ type(nd.t,()=>{
+  const b=document.getElementById('dialogueBtns');b.innerHTML='';
+  if(nd.end){if(nd.end==='good'){pay();return;}if(nd.end==='fight'){fight();return;}}
+  if(id==='win'){pay();return;}
+  if(id==='lose'){fight();return;}
+  if(nd.n){const btn=document.createElement('button');btn.className='dlgBtn';btn.textContent='Дальше';bind(btn,()=>showNode(nd.n));b.appendChild(btn);return;}
+  if(nd.c){nd.c.forEach(ch=>{const btn=document.createElement('button');btn.className='dlgBtn';btn.textContent=ch.t;bind(btn,()=>{dlg.branch[ch.k]++;showNode(ch.n);});b.appendChild(btn);});}
+ });
+}
+function pay(){const a=Math.floor(Math.random()*3000)+1500;money+=a;done[dlg.npc]=true;const b=document.getElementById('dialogueBtns');b.innerHTML='';const btn=document.createElement('button');btn.className='dlgBtn';btn.textContent='💰 +'+a+'₽ · Забрать';bind(btn,()=>{close();state='game';check();document.getElementById('controls').style.display='flex';});b.appendChild(btn);}
+function fight(){knock[dlg.npc]=true;hit();setTimeout(groan,180);const a=Math.floor(Math.random()*3000)+1500;money+=a;done[dlg.npc]=true;const b=document.getElementById('dialogueBtns');b.innerHTML='';const btn=document.createElement('button');btn.className='dlgBtn';btn.textContent='👊 Избил · +'+a+'₽';bind(btn,()=>{close();state='game';check();document.getElementById('controls').style.display='flex';});b.appendChild(btn);}
+function endDlg(){const br=dlg.branch,mx=Math.max(br.good,br.bad,br.biz);if(br.bad===mx||(br.good===br.biz&&br.good>=br.bad)){fight();}else{pay();}}
+function close(){document.getElementById('dialogue').style.display='none';}
+function bind(el,f){el.addEventListener('touchstart',e=>{e.preventDefault();f();},{passive:false});el.addEventListener('click',f);}
+
+function check(){
+ if(Object.keys(done).length>=6){
+  state='end';
+  document.getElementById('endScreen').style.display='flex';
+  document.getElementById('endStats').textContent='Собрано: '+money+'₽';
+  document.getElementById('credits').innerHTML='В РОЛЯХ:<br>Грек — Грек · Денчик — Денчик · Леха Р — Леха Р<br>Леха С — Леха С · Темик — Темик · Сирж — Сирж · Саня — Саня<br>Бади — Бади 🐕<br>Музыка: «Шашлындос» (Хлеб) · Мемы: 2017';
+  // Сохраняем рекорд в облако Telegram
+  if(tg && money > bestRecord){
+    bestRecord = money;
+    try{ tg.CloudStorage.setItem('greek_best', String(money), ()=>{}); }catch(e){}
+  }
+ }
+}
+
+// Кнопка "Поделиться"
+document.getElementById('shareBtn').onclick = () => {
+  const msg = `Я выбил долги на ${money}₽ в игре ГРЕК: Возвращение Долгов! 🍢 Ступино, 2017. А ты сможешь больше?`;
+  if(tg){
+    tg.openTelegramLink('https://t.me/share/url?url=https://t.me/твой_бот&text=' + encodeURIComponent(msg));
+  } else {
+    navigator.clipboard?.writeText(msg);
+    alert('Скопировано! Вставь в любой чат');
+  }
+};
+
+let keys={};
+const L=document.getElementById('leftBtn'),R=document.getElementById('rightBtn');
+L.addEventListener('touchstart',e=>{e.preventDefault();keys.l=true;},{passive:false});
+L.addEventListener('touchend',e=>{e.preventDefault();keys.l=false;},{passive:false});
+R.addEventListener('touchstart',e=>{e.preventDefault();keys.r=true;},{passive:false});
+R.addEventListener('touchend',e=>{e.preventDefault();keys.r=false;},{passive:false});
+L.addEventListener('mousedown',()=>keys.l=true);L.addEventListener('mouseup',()=>keys.l=false);
+R.addEventListener('mousedown',()=>keys.r=true);R.addEventListener('mouseup',()=>keys.r=false);
+
+cv.addEventListener('click',e=>{if(state!=='game')return;const r=cv.getBoundingClientRect();const x=(e.clientX-r.left)*(W/r.width),y=(e.clientY-r.top)*(H/r.height);
+ if(x<260&&y>420&&y<620){locMenu();return;}
+ const nx=W-220;if(Math.abs(x-nx)<90&&Math.abs(y-470)<150&&!knock[LOCS[cur].npc])startDlg(LOCS[cur].npc);});
+
+function locMenu(){const m=document.getElementById('locationMenu'),b=document.getElementById('locBtns');b.innerHTML='';LOCS.forEach((l,i)=>{const btn=document.createElement('button');btn.className='locBtn'+(done[l.npc]?' done':'');btn.textContent=(done[l.npc]?'✓ ':'')+l.name+' — '+l.npc;bind(btn,()=>{cur=i;px=360;knock={};m.style.display='none';state='drive';drive=0;npcSay='Иди нахуй, Грек!';npcSayT=160;if(l.npc==='Леха С')laughT=200;});b.appendChild(btn);});m.style.display='block';}
+document.getElementById('closeLocMenu').onclick=()=>document.getElementById('locationMenu').style.display='none';
+
+function loop(){
+ if(state==='intro'){intro(introStep,anim);anim++;introT++;if(introT>200){introT=0;anim=0;introStep++;if(introStep>=4){state='game';document.getElementById('controls').style.display='flex';}}}
+ else if(state==='game'){
+  bg(LOCS[cur],anim);drawCar(150,520);drawNPC(W-220,470,LOCS[cur].npc,knock[LOCS[cur].npc],anim);drawGrek(px,470,pdir,anim);
+  badi.f++;
+  if(badi.st==='walk'){
+   const dx=badi.targetX-badi.x;
+   if(Math.abs(dx)>3){badi.x+=Math.sign(dx)*1.8;badi.dir=Math.sign(dx);} else {badi.st='sit';badi.t=0;}
+  }
+  badi.t++;
+  if(badi.t>140){badi.t=0;const r=Math.random();if(r<0.45){badi.st='walk';badi.targetX=320+Math.random()*(W-600);}else if(r<0.75){badi.st='sit';}else{badi.st='pee';}}
+  drawBadi(badi.x,500,badi.st,badi.f);
+  ctx.fillStyle='#fff';ctx.font='900 30px Segoe UI';ctx.textAlign='center';ctx.strokeStyle='#000';ctx.lineWidth=6;ctx.strokeText(LOCS[cur].npc,W-220,300);ctx.fillText(LOCS[cur].npc,W-220,300);ctx.textAlign='left';
+  if(LOCS[cur].npc==='Леха С'&&!knock['Леха С']){laughT++;if(laughT%30===0)laugh();ctx.fillStyle='rgba(255,215,0,'+(.6+Math.sin(laughT*.2)*.4)+')';ctx.font='900 26px Segoe UI';ctx.textAlign='center';ctx.fillText('АХАХАХАХАХА',W-220,260);ctx.textAlign='left';}
+  if(LOCS[cur].npc==='Леха С'&&!knock['Леха С']&&Math.floor(anim/120)%2===0){ctx.fillStyle='#e94560';ctx.font='700 18px Segoe UI';ctx.textAlign='center';ctx.fillText('ты чё как лошадь ржёшь, блядь?',px,300);ctx.textAlign='left';}
+  if(npcSayT>0){npcSayT--;ctx.fillStyle='#fff';ctx.font='900 30px Segoe UI';ctx.textAlign='center';ctx.strokeStyle='#000';ctx.lineWidth=6;ctx.strokeText(npcSay,W-220,360);ctx.fillText(npcSay,W-220,360);ctx.textAlign='left';}
+  const old=px;if(keys.l){px-=6;pdir=-1;moving=true;}if(keys.r){px+=6;pdir=1;moving=true;}px=Math.max(280,Math.min(W-280,px));
+  if(px!==old)anim++;else moving=false;
+  document.getElementById('hud').textContent='💰 '+money+'₽';
+ }else if(state==='drive'){drawDrive(anim);anim++;drive+=.005;if(drive>=1){state='game';px=360;knock={};}}
+ requestAnimationFrame(loop);
+}
+
+document.getElementById('startBtn').onclick=()=>{document.getElementById('startScreen').style.display='none';initA();if(AC&&AC.state==='suspended')AC.resume();music();state='intro';loop();};
+document.getElementById('endBtn').onclick=()=>{document.getElementById('endScreen').style.display='none';money=0;done={};knock={};cur=0;px=360;state='menu';document.getElementById('startScreen').style.display='flex';};
+</script>
+</body>
+</html>
